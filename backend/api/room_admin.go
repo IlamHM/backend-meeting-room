@@ -187,7 +187,7 @@ func patchRoom(c *gin.Context, db DB) {
 					}
 				}
 				if e == nil {
-					_, e = tx.Exec(ctx, `INSERT INTO notifications(id,recipient_id,type,booking_id,allocation_id) SELECT gen_random_uuid()::text,id,$1,$2,$3 FROM users WHERE id=$4 OR ($1='cancel' AND role='admin')`, map[bool]string{true: "cancel", false: "room_inactive"}[end == nil], item.bookingID, a.ID, item.owner)
+					e = notifyAllocation(ctx, tx, map[bool]string{true: "cancel", false: "room_inactive"}[end == nil], item.bookingID, a.ID, item.owner, end == nil)
 				}
 				if e != nil {
 					fail(c, 500, "INTERNAL_ERROR", "Internal error")

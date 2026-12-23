@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/http/httptest"
 	"os"
+	"strconv"
 	"sync"
 	"testing"
 	"time"
@@ -16,11 +17,44 @@ import (
 	"meetingroom/backend/migrations"
 )
 
+func integrationDatabasePort(value string) (uint16, error) {
+	if value == "" {
+		return 35215, nil
+	}
+	port, err := strconv.ParseUint(value, 10, 16)
+	if err != nil || port == 0 {
+		return 0, fmt.Errorf("QA_TEST_DB_PORT must be an integer between 1 and 65535")
+	}
+	return uint16(port), nil
+}
+
+func TestIntegrationDatabasePort(t *testing.T) {
+	for _, tc := range []struct {
+		input string
+		want  uint16
+		valid bool
+	}{
+		{"", 35215, true}, {"5432", 5432, true}, {"65535", 65535, true},
+		{"0", 0, false}, {"65536", 0, false}, {"abc", 0, false}, {"-1", 0, false},
+	} {
+		t.Run(tc.input, func(t *testing.T) {
+			got, err := integrationDatabasePort(tc.input)
+			if got != tc.want || (err == nil) != tc.valid {
+				t.Errorf("port %q: got %d, error %v", tc.input, got, err)
+			}
+		})
+	}
+}
+
 // This test deliberately requires a dedicated, initially empty database.
 func TestBookingPostgresIntegration(t *testing.T) {
 	password := os.Getenv("QA_TEST_DB_PASSWORD")
 	if password == "" {
 		t.Skip("QA_TEST_DB_PASSWORD not set")
+	}
+	port, err := integrationDatabasePort(os.Getenv("QA_TEST_DB_PORT"))
+	if err != nil {
+		t.Fatal(err)
 	}
 	ctx := context.Background()
 	cfg, err := pgxpool.ParseConfig("host=127.0.0.1 port=35215 dbname=meetingroom_test user=meetingroom_test password=placeholder sslmode=disable")
@@ -29,7 +63,7 @@ func TestBookingPostgresIntegration(t *testing.T) {
 	}
 	// Do not inherit a connection string or credentials from a local file.
 	cfg.ConnConfig.Host = "127.0.0.1"
-	cfg.ConnConfig.Port = 35215
+	cfg.ConnConfig.Port = port
 	cfg.ConnConfig.Database = "meetingroom_test"
 	cfg.ConnConfig.User = "meetingroom_test"
 	cfg.ConnConfig.Password = password
@@ -58,11 +92,11 @@ func TestBookingPostgresIntegration(t *testing.T) {
 		t.Fatalf("migration replay failed: %v", err)
 	}
 	var migrationsCount int
-	if err = pool.QueryRow(ctx, `select count(*) from schema_migrations`).Scan(&migrationsCount); err != nil || migrationsCount != 4 {
+	if err = pool.QueryRow(ctx, `select count(*) from schema_migrations`).Scan(&migrationsCount); err != nil || migrationsCount != 5 {
 		t.Fatalf("migration ledger count=%d err=%v", migrationsCount, err)
 	}
-	t.Log("empty database migration and rerun: 4 migrations")
-	_, err = pool.Exec(ctx, `insert into users(id,username,password_hash,role) values ('qa-user','qa-user','unused','user'); insert into rooms(id,name,capacity) values ('qa-r1','QA 1',2),('qa-r2','QA 2',2)`)
+	t.Log("empty database migration and rerun: 5 migrations")
+	_, err = pool.Exec(ctx, `insert into users(id,username,name,password_hash,role) values ('qa-user','qa-user','QA User','unused','user'); insert into rooms(id,name,capacity) values ('qa-r1','QA 1',2),('qa-r2','QA 2',2)`)
 	if err != nil {
 		t.Fatalf("fixture setup: %v", err)
 	}
@@ -197,8 +231,8 @@ func TestBookingPostgresIntegration(t *testing.T) {
 
 	t.Run("booking actions", func(t *testing.T) {
 		// Unique fixtures are confined to the dedicated, initially empty database.
-		if _, err := pool.Exec(ctx, `insert into users(id,username,password_hash,role) values ('qa-other','qa-other','unused','user'),('qa-admin','qa-admin','unused','admin')`); err != nil {
-			t.Fatal("identity fixture failed")
+		if _, err := pool.Exec(ctx, `insert into users(id,username,name,password_hash,role) values ('qa-other','qa-other','QA Other','unused','user'),('qa-admin','qa-admin','QA Admin','unused','admin')`); err != nil {
+			t.Fatalf("identity fixture failed: %v", err)
 		}
 		for _, who := range []string{"other", "admin"} {
 			h := sha256.Sum256([]byte("token-" + who))
@@ -273,7 +307,14 @@ func TestBookingPostgresIntegration(t *testing.T) {
 		var detail struct {
 			Data bookingOccurrence `json:"data"`
 		}
-		if partial.Code != 200 || json.Unmarshal(partial.Body.Bytes(), &detail) != nil || len(detail.Data.Allocations) != 2 || detail.Data.Status != "booked" || string(detail.Data.Allocations[0].Status) != "checked_in" || string(detail.Data.Allocations[1].Status) != "cancelled" {
+		if partial.Code != 200 || json.Unmarshal(partial.Body.Bytes(), &detail) != nil || len(detail.Data.Allocations) != 2 || detail.Data.Status != "booked" {
+			t.Error("partial cancel must preserve checked-in allocation")
+		}
+		statuses := make(map[string]string, len(detail.Data.Allocations))
+		for _, allocation := range detail.Data.Allocations {
+			statuses[allocation.ID] = string(allocation.Status)
+		}
+		if statuses[o.Allocations[0].ID] != "checked_in" || statuses[o.Allocations[1].ID] != "cancelled" {
 			t.Error("partial cancel must preserve checked-in allocation")
 		}
 		afterPartial := counts()
@@ -291,5 +332,8 @@ func TestBookingPostgresIntegration(t *testing.T) {
 		if failed.Code != 409 || beforeDetail.Code != 200 || afterDetail.Code != 200 || !bytes.Equal(beforeDetail.Body.Bytes(), afterDetail.Body.Bytes()) || counts() != beforeRollback {
 			t.Error("mixed invalid cancel must roll back all states and events")
 		}
+	})
+	t.Run("participant lifecycle", func(t *testing.T) {
+		testParticipantLifecycle(t, ctx, pool, handler, request, token)
 	})
 }

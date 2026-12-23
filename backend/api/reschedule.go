@@ -156,10 +156,11 @@ func reschedule(c *gin.Context, db DB) {
 			fail(c, 500, "INTERNAL_ERROR", "Internal error")
 			return
 		}
-	}
-	if _, err := tx.Exec(ctx, `INSERT INTO notifications(id,recipient_id,type,booking_id) SELECT gen_random_uuid()::text,id,'reschedule',$1 FROM users WHERE id=$2 OR role='admin'`, o.ID, o.OwnerID); err != nil {
-		fail(c, 500, "INTERNAL_ERROR", "Internal error")
-		return
+		old := originals[a.ID]
+		if (old.RoomID != a.RoomID || !old.Start.Equal(a.Start) || !old.End.Equal(a.End)) && notifyAllocation(ctx, tx, "reschedule", o.ID, a.ID, o.OwnerID, true) != nil {
+			fail(c, 500, "INTERNAL_ERROR", "Internal error")
+			return
+		}
 	}
 	o, err := loadOccurrence(ctx, tx, o.ID, false)
 	if err != nil {

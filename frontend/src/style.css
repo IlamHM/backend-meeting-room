@@ -1,3 +1,420 @@
-:root{--ink:#22342f;--muted:#52655d;--paper:#f7f5ee;--line:#d7dfd6;--green:#183e35;--white:#fff;--accent:#e5b56e}*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.55 'Segoe UI',Arial,sans-serif}:focus-visible{outline:3px solid #b94b25;outline-offset:3px}.wrap{max-width:1360px;margin:auto;padding:0 40px}header{border-bottom:1px solid var(--line);background:#fffef9}.top{min-height:78px;display:flex;align-items:center;justify-content:space-between}.brand{display:flex;align-items:center;gap:12px;text-decoration:none;color:inherit;font-weight:750;font-size:20px}.mark{display:grid;place-items:center;width:37px;height:37px;border-radius:11px;background:var(--green);color:var(--white);font:22px Georgia,serif}main{padding-top:50px;padding-bottom:70px}.intro{margin-bottom:30px}.intro p:last-child{color:var(--muted)}.eyebrow{text-transform:uppercase;letter-spacing:.14em;font-size:11px;font-weight:800;color:#557262;margin:0 0 12px}h1,h2{font-family:Georgia,serif;font-weight:400;letter-spacing:-.04em}h1{font-size:clamp(38px,5vw,62px);line-height:1.03;margin:0 0 14px}h2{font-size:30px;margin:0 0 10px}.search,.panel{border-radius:20px;padding:25px}.search{background:var(--green);color:var(--white)}.search p{color:#dae8df}.panel,.room{background:var(--white);border:1px solid var(--line)}.narrow{max-width:480px}.fields{display:grid;grid-template-columns:1fr 1fr auto;gap:10px;align-items:end}label{display:block;font-size:12px;font-weight:700;margin:12px 0 6px}input{width:100%;min-width:0;border:1px solid #d6e1d6;background:#fff;border-radius:9px;padding:12px;font:inherit;color:var(--ink)}button{cursor:pointer}.button,.outline{border:0;border-radius:9px;padding:12px 17px;background:var(--accent);color:#2c2b20;font:700 14px/1.55 'Segoe UI',sans-serif}.narrow .button{margin-top:20px}.outline{background:white;border:1px solid var(--green);color:var(--green)}button:disabled{opacity:.65;cursor:not-allowed}.section-title{margin:35px 0 17px}.rooms{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.room{border-radius:16px;overflow:hidden}.art{height:115px;padding:18px;background:#e1e9dd;color:#425e50;font:italic 38px Georgia,serif}.room-body{padding:19px}.room h3{margin:0}.room p{color:var(--muted)}.error{border:1px solid #a63e1f;background:#fff0de;padding:12px;border-radius:9px}footer{border-top:1px solid var(--line);padding:22px 0;color:var(--muted);font-size:12px}@media(max-width:600px){.wrap{padding-left:20px;padding-right:20px}main{padding-top:32px}.fields,.rooms{grid-template-columns:1fr}}
-input[type=checkbox]{width:auto;min-width:auto}select{display:block;border:1px solid var(--line);border-radius:9px;padding:12px;font:inherit;color:var(--ink);background:var(--white)}.booking-form,.agenda{margin-top:24px}.booking-form .button{display:block;margin-top:16px}.booking{border-top:1px solid var(--line);margin-top:20px;padding-top:16px}.allocation{margin:12px 0}
-.spaced{margin:16px 10px 0 0}.agenda .agenda{padding:20px;margin-top:24px}button,input,select{max-width:100%}.booking p{overflow-wrap:anywhere}
+:root {
+  --ink: #22342f;
+  --muted: #52655d;
+  --paper: #f7f5ee;
+  --line: #d7dfd6;
+  --green: #183e35;
+  --white: #fff;
+  --accent: #e5b56e;
+  --focus: #b94b25;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --radius-control: 9px;
+  --radius-card: 16px;
+  --radius-panel: 20px;
+}
+caption {
+  text-align: left;
+  font-weight: 700;
+  padding: var(--space-3);
+}
+.booking-table {
+  min-width: 760px;
+}
+.table-actions {
+  min-width: 220px;
+}
+.table-actions button,
+.action-link {
+  display: inline-block;
+  margin: 0 var(--space-2) var(--space-2) 0;
+}
+.action-link {
+  text-decoration: none;
+}
+.button:hover:not(:disabled),
+.outline:hover:not(:disabled),
+.action-link:hover {
+  filter: brightness(0.94);
+}
+.button:active:not(:disabled),
+.outline:active:not(:disabled) {
+  transform: translateY(1px);
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font:
+    16px/1.55 "Segoe UI",
+    Arial,
+    sans-serif;
+}
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+.wrap {
+  max-width: 1360px;
+  margin: auto;
+  padding: 0 40px;
+}
+header {
+  border-bottom: 1px solid var(--line);
+  background: #fffef9;
+}
+.top {
+  min-height: 78px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  flex-wrap: wrap;
+  padding-top: var(--space-3);
+  padding-bottom: var(--space-3);
+}
+.navigation {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+}
+.navigation a {
+  color: var(--green);
+  font-weight: 700;
+  text-decoration: none;
+  padding: var(--space-2) 0;
+}
+.navigation a:hover {
+  text-decoration: underline;
+}
+.navigation > .outline {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.nav-icon {
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
+.notification-menu {
+  position: relative;
+}
+.notification-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 46px;
+}
+.notification-badge {
+  background: var(--green);
+  color: var(--white);
+  border-radius: 999px;
+  padding: 0 6px;
+  font-size: 12px;
+}
+.notification-popover {
+  position: absolute;
+  z-index: 10;
+  right: 0;
+  top: calc(100% + 8px);
+  width: min(380px, calc(100vw - 40px));
+  max-height: min(70vh, 600px);
+  overflow: auto;
+  padding: var(--space-4);
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  box-shadow: 0 8px 24px #22342f26;
+}
+.notification-popover[hidden] {
+  display: none;
+}
+.notification-popover .agenda {
+  margin-top: var(--space-4);
+  padding: 0;
+  border: 0;
+}
+.notification-popover h2 {
+  font-size: 24px;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-decoration: none;
+  color: inherit;
+  font-weight: 750;
+  font-size: 20px;
+}
+.mark {
+  display: grid;
+  place-items: center;
+  width: 37px;
+  height: 37px;
+  border-radius: 11px;
+  background: var(--green);
+  color: var(--white);
+  font:
+    22px Georgia,
+    serif;
+}
+main {
+  padding-top: 50px;
+  padding-bottom: 70px;
+}
+.intro {
+  margin-bottom: 30px;
+}
+.intro p:last-child {
+  color: var(--muted);
+}
+.eyebrow {
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  font-size: 11px;
+  font-weight: 800;
+  color: #557262;
+  margin: 0 0 12px;
+}
+h1,
+h2 {
+  font-family: Georgia, serif;
+  font-weight: 400;
+  letter-spacing: -0.04em;
+}
+h1 {
+  font-size: clamp(38px, 5vw, 62px);
+  line-height: 1.03;
+  margin: 0 0 14px;
+}
+h2 {
+  font-size: 30px;
+  margin: 0 0 10px;
+}
+.search,
+.panel {
+  border-radius: var(--radius-panel);
+  padding: 25px;
+}
+.search {
+  background: var(--green);
+  color: var(--white);
+}
+.search p {
+  color: #dae8df;
+}
+.panel,
+.room {
+  background: var(--white);
+  border: 1px solid var(--line);
+}
+.narrow {
+  width: 100%;
+  max-width: 440px;
+}
+.auth-layout {
+  min-height: calc(100vh - 160px);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+}
+.table-scroll {
+  overflow-x: auto;
+  margin: 16px 0;
+}
+table {
+  border-collapse: collapse;
+  width: 100%;
+}
+th,
+td {
+  text-align: left;
+  padding: 12px;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: 10px;
+  align-items: end;
+}
+label {
+  display: block;
+  font-size: 12px;
+  font-weight: 700;
+  margin: 12px 0 6px;
+}
+input {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid #d6e1d6;
+  background: #fff;
+  border-radius: 9px;
+  padding: 12px;
+  font: inherit;
+  color: var(--ink);
+}
+button {
+  cursor: pointer;
+}
+.button,
+.outline {
+  border: 0;
+  border-radius: 9px;
+  padding: 12px 17px;
+  background: var(--accent);
+  color: #2c2b20;
+  font:
+    700 14px/1.55 "Segoe UI",
+    sans-serif;
+}
+.narrow .button {
+  margin-top: 20px;
+}
+.outline {
+  background: white;
+  border: 1px solid var(--green);
+  color: var(--green);
+}
+button:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+.section-title {
+  margin: 35px 0 17px;
+}
+.rooms {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.room {
+  border-radius: 16px;
+  overflow: hidden;
+}
+.art {
+  height: 115px;
+  padding: 18px;
+  background: #e1e9dd;
+  color: #425e50;
+  font:
+    italic 38px Georgia,
+    serif;
+}
+.room-body {
+  padding: 19px;
+}
+.room h3 {
+  margin: 0;
+}
+.room p {
+  color: var(--muted);
+}
+.error {
+  border: 1px solid #a63e1f;
+  background: #fff0de;
+  padding: 12px;
+  border-radius: 9px;
+}
+footer {
+  border-top: 1px solid var(--line);
+  padding: 22px 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+@media (max-width: 600px) {
+  .wrap {
+    padding-left: 20px;
+    padding-right: 20px;
+  }
+  main {
+    padding-top: 32px;
+  }
+  .rooms {
+    grid-template-columns: 1fr;
+  }
+  .fields {
+    grid-template-columns: 1fr;
+  }
+  .navigation {
+    width: 100%;
+    gap: var(--space-3) var(--space-4);
+  }
+  .top {
+    padding-top: var(--space-4);
+    padding-bottom: var(--space-4);
+  }
+  .notification-menu {
+    position: static;
+  }
+  .top {
+    position: relative;
+  }
+  .notification-popover {
+    right: 20px;
+  }
+  .search,
+  .panel {
+    padding: var(--space-4);
+  }
+  .fields button {
+    grid-column: 1 / -1;
+  }
+}
+input[type="checkbox"] {
+  width: auto;
+  min-width: auto;
+}
+select {
+  display: block;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 12px;
+  font: inherit;
+  color: var(--ink);
+  background: var(--white);
+}
+.booking-form,
+.agenda {
+  margin-top: 24px;
+}
+.booking-form .button {
+  display: block;
+  margin-top: 16px;
+}
+.booking {
+  border-top: 1px solid var(--line);
+  margin-top: 20px;
+  padding-top: 16px;
+}
+.allocation {
+  margin: 12px 0;
+}
+.spaced {
+  margin: 16px 10px 0 0;
+}
+.agenda .agenda {
+  padding: 20px;
+  margin-top: 24px;
+}
+button,
+input,
+select {
+  max-width: 100%;
+}
+.booking p {
+  overflow-wrap: anywhere;
+}

@@ -123,10 +123,27 @@ func bookingDetail(c *gin.Context, db DB) {
 		return
 	}
 	defer tx.Rollback(context.Background())
-	o, ok := loadAuthorized(c, tx, user, role, false)
-	if ok {
-		c.JSON(200, gin.H{"data": o, "meta": gin.H{}})
+	o, err := loadOccurrence(c.Request.Context(), tx, c.Param("id"), false)
+	if errors.Is(err, pgx.ErrNoRows) {
+		fail(c, 404, "NOT_FOUND", "Booking not found")
+		return
 	}
+	if err != nil {
+		fail(c, 500, "INTERNAL_ERROR", "Internal error")
+		return
+	}
+	if o.OwnerID != user && role != "admin" {
+		var invited bool
+		if err = tx.QueryRow(c.Request.Context(), `SELECT EXISTS(SELECT 1 FROM booking_participants WHERE booking_id=$1 AND user_id=$2 AND deleted_at IS NULL)`, o.ID, user).Scan(&invited); err != nil {
+			fail(c, 500, "INTERNAL_ERROR", "Internal error")
+			return
+		}
+		if !invited {
+			fail(c, 403, "FORBIDDEN", "Access denied")
+			return
+		}
+	}
+	c.JSON(200, gin.H{"data": o, "meta": gin.H{}})
 }
 func listBookings(c *gin.Context, db DB) {
 	user, role, ok := identity(c, db)
@@ -164,7 +181,7 @@ func listBookings(c *gin.Context, db DB) {
 	}
 	defer tx.Rollback(context.Background())
 	ctx := c.Request.Context()
-	rows, err := tx.Query(ctx, `SELECT id FROM bookings WHERE deleted_at IS NULL AND ($1='' OR owner_id=$1) AND id>$2 ORDER BY id LIMIT $3`, owner, cursor, limit+1)
+	rows, err := tx.Query(ctx, `SELECT b.id FROM bookings b WHERE b.deleted_at IS NULL AND (($4 AND ($1='' OR b.owner_id=$1)) OR (NOT $4 AND (b.owner_id=$1 OR EXISTS (SELECT 1 FROM booking_participants p WHERE p.booking_id=b.id AND p.user_id=$1 AND p.deleted_at IS NULL)))) AND b.id>$2 ORDER BY b.id LIMIT $3`, owner, cursor, limit+1, role == "admin")
 	if err != nil {
 		fail(c, 500, "INTERNAL_ERROR", "Internal error")
 		return
@@ -300,14 +317,10 @@ func changeBooking(c *gin.Context, db DB, checkin bool) {
 		if e == nil {
 			_, e = tx.Exec(ctx, `INSERT INTO booking_history(id,booking_id,allocation_id,actor_id,action,before_state,after_state) VALUES($1,$2,$3,$4,$5,$6::jsonb,$7::jsonb)`, id, o.ID, ch.after.ID, user, action, string(before), string(after))
 		}
-		if e != nil {
-			fail(c, 500, "INTERNAL_ERROR", "Internal error")
-			return
+		if e == nil && !checkin {
+			e = notifyAllocation(ctx, tx, "cancel", o.ID, ch.after.ID, o.OwnerID, true)
 		}
-	}
-	if !checkin && len(changes) > 0 {
-		_, err := tx.Exec(ctx, `INSERT INTO notifications(id,recipient_id,type,booking_id) SELECT gen_random_uuid()::text,id,'cancel',$1 FROM users WHERE id=$2 OR role='admin'`, o.ID, o.OwnerID)
-		if err != nil {
+		if e != nil {
 			fail(c, 500, "INTERNAL_ERROR", "Internal error")
 			return
 		}

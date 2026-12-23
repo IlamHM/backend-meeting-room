@@ -1,0 +1,11 @@
+*
+!go.mod
+!go.sum
+!api
+!api/**
+!booking
+!booking/**
+!cmd
+!cmd/**
+!migrations
+!migrations/**

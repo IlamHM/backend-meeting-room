@@ -22,9 +22,27 @@ Untuk frontend, dari direktori `frontend` jalankan `npm ci`, lalu `npm run dev`.
 
 Salin `.env.example` di root menjadi `.env`, kemudian isi sendiri `POSTGRES_PASSWORD`, `DATABASE_URL`, dan `SEED_PASSWORD`. Untuk Compose, URL menggunakan host `db`, misalnya pola `postgres://meetingroom:<password-terkode>@db:5432/meetingroom?sslmode=disable`. Password harus sama dengan `POSTGRES_PASSWORD` dan karakter khusus dalam URL harus di-percent-encode. Jangan commit `.env`.
 
+Pilih Docker dengan Compose atau Podman dengan penyedia Compose yang kompatibel, dan pastikan daemon/machine tersedia. Atur `SEED_PASSWORD` melalui environment proses secara privat (minimal 12 karakter); nilai environment ini mengesampingkan nilai di `.env`. Jangan memasukkan password langsung dalam perintah atau riwayat shell. Contoh PowerShell meminta input tanpa menampilkannya:
+
 ```powershell
-docker compose up --build
+$secret = Read-Host 'Seed password' -AsSecureString
+$ptr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secret)
+try { $env:SEED_PASSWORD = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($ptr) }
+finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($ptr) }
+try { .\deploy.ps1 -Provider podman } finally { Remove-Item Env:SEED_PASSWORD -ErrorAction SilentlyContinue }
 ```
+
+Linux/macOS (input tidak ditampilkan):
+
+```sh
+printf 'Seed password: ' >&2
+stty -echo; IFS= read -r SEED_PASSWORD; stty echo; printf '\n' >&2
+export SEED_PASSWORD
+sh ./deploy.sh podman
+unset SEED_PASSWORD
+```
+
+Ganti `podman` dengan `docker` untuk Docker. Script memvalidasi provider, Compose, password seed, dan konfigurasi sebelum menjalankan `compose up --build -d`. Perintah ini dapat membuat atau mengganti container yang sudah ada; tinjau dampaknya sebelum menjalankan. Script tidak menghapus volume. Variabel environment Compose dapat mengesampingkan `.env`; pastikan kredensial yang efektif konsisten. Diagnostik konfigurasi disembunyikan agar nilai rahasia tidak tercetak.
 
 Buka `http://localhost:8080`. Compose menunggu PostgreSQL sehat, menjalankan migrasi dan seed melalui service `setup`, lalu menjalankan API dan frontend; Nginx meneruskan `/api/` ke API. Hentikan dengan `docker compose stop`. Data disimpan dalam volume `meetingroom-db`; jangan gunakan `down -v` jika data harus dipertahankan. Mengubah password di `.env` tidak mengubah password database pada volume yang sudah ada.
 

@@ -98,7 +98,7 @@ func processWorkerBooking(ctx context.Context, db *pgxpool.Pool, id string) (int
 				_, err = tx.Exec(ctx, `INSERT INTO booking_history(id,booking_id,allocation_id,actor_id,action,before_state,after_state) VALUES(gen_random_uuid()::text,$1,$2,NULL,'no_show',$3::jsonb,$4::jsonb)`, o.ID, a.ID, string(beforeJSON), string(afterJSON))
 			}
 			if err == nil {
-				_, err = tx.Exec(ctx, `INSERT INTO notifications(id,recipient_id,type,booking_id,allocation_id) VALUES(gen_random_uuid()::text,$1,'no_show',$2,$3)`, o.OwnerID, o.ID, a.ID)
+				_, err = tx.Exec(ctx, `INSERT INTO notifications(id,recipient_id,type,booking_id,allocation_id) SELECT gen_random_uuid()::text, recipient, 'no_show', $2, $3 FROM (SELECT $1::text AS recipient UNION SELECT user_id FROM booking_participants WHERE booking_id=$2 AND deleted_at IS NULL) recipients`, o.OwnerID, o.ID, a.ID)
 			}
 			if err != nil {
 				return 0, 0, 0, err
@@ -113,7 +113,7 @@ func processWorkerBooking(ctx context.Context, db *pgxpool.Pool, id string) (int
 				return 0, 0, 0, err
 			}
 			if tag.RowsAffected() > 0 {
-				if _, err = tx.Exec(ctx, `INSERT INTO notifications(id,recipient_id,type,booking_id,allocation_id) VALUES(gen_random_uuid()::text,$1,'reminder',$2,$3)`, o.OwnerID, o.ID, a.ID); err != nil {
+				if _, err = tx.Exec(ctx, `INSERT INTO notifications(id,recipient_id,type,booking_id,allocation_id) SELECT gen_random_uuid()::text, recipient, 'reminder', $2, $3 FROM (SELECT $1::text AS recipient UNION SELECT user_id FROM booking_participants WHERE booking_id=$2 AND deleted_at IS NULL) recipients`, o.OwnerID, o.ID, a.ID); err != nil {
 					return 0, 0, 0, err
 				}
 				r++

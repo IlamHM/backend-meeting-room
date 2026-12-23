@@ -10,7 +10,23 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 )
+
+type notificationExecutor interface {
+	Exec(context.Context, string, ...any) (pgconn.CommandTag, error)
+}
+
+// UNION deduplicates overlapping owner, admin, and active invitee roles per allocation event.
+func notifyAllocation(ctx context.Context, tx notificationExecutor, kind, bookingID, allocationID, ownerID string, admins bool) error {
+	_, err := tx.Exec(ctx, `INSERT INTO notifications(id,recipient_id,type,booking_id,allocation_id)
+		SELECT gen_random_uuid()::text, recipient, $1, $2, $3 FROM (
+			SELECT $4::text AS recipient
+			UNION SELECT id FROM users WHERE $5::boolean AND role='admin'
+			UNION SELECT user_id FROM booking_participants WHERE booking_id=$2 AND deleted_at IS NULL
+		) recipients`, kind, bookingID, allocationID, ownerID, admins)
+	return err
+}
 
 func eventPage(c *gin.Context) (int, string, bool) {
 	limit := 20
@@ -52,12 +68,22 @@ func listNotifications(c *gin.Context, db DB) {
 	if !ok {
 		return
 	}
-	q, ok := db.(queryDB)
+	tx, ok := startBookingTx(c, db)
 	if !ok {
+		return
+	}
+	defer tx.Rollback(context.Background())
+	ctx := c.Request.Context()
+	if _, err := tx.Exec(ctx, `SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY`); err != nil {
 		fail(c, 500, "INTERNAL_ERROR", "Internal error")
 		return
 	}
-	rows, err := q.Query(c.Request.Context(), `SELECT id,type,booking_id,allocation_id,created_at,read_at FROM notifications WHERE recipient_id=$1 AND id>$2 ORDER BY id LIMIT $3`, user, cursor, limit+1)
+	var unread int64
+	if err := tx.QueryRow(ctx, `SELECT count(*) FROM notifications WHERE recipient_id=$1 AND read_at IS NULL`, user).Scan(&unread); err != nil {
+		fail(c, 500, "INTERNAL_ERROR", "Internal error")
+		return
+	}
+	rows, err := tx.Query(ctx, `SELECT id,type,booking_id,allocation_id,created_at,read_at FROM notifications WHERE recipient_id=$1 AND id>$2 ORDER BY id LIMIT $3`, user, cursor, limit+1)
 	if err != nil {
 		fail(c, 500, "INTERNAL_ERROR", "Internal error")
 		return
@@ -83,7 +109,7 @@ func listNotifications(c *gin.Context, db DB) {
 		data = data[:limit]
 		next = base64.RawURLEncoding.EncodeToString([]byte(data[len(data)-1].ID))
 	}
-	c.JSON(200, gin.H{"data": data, "meta": gin.H{"next_cursor": next}})
+	c.JSON(200, gin.H{"data": data, "meta": gin.H{"next_cursor": next, "unread_count": unread}})
 }
 
 func readNotification(c *gin.Context, db DB) {
